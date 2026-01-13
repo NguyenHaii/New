@@ -1,0 +1,222 @@
+dart create employee_manager
+cd employee_manager
+
+CAU TRUC : student_manager/
+│
+├── bin/
+│   └── main.dart                 // Hàm main + menu
+│
+├── lib/
+│   ├── models/
+│   │   └── student.dart          // Class Student
+│   │
+│   └── services/
+│       └── student_manager.dart  // Quản lý + JSON
+│
+├── data/
+│   └── students.json             // File lưu dữ liệu
+│
+└── pubspec.yaml
+
+
+1️ : lib/models/student.dart
+class Student {
+  String id;
+  String name;
+  int age;
+  double gpa;
+
+  Student(this.id, this.name, this.age, this.gpa);
+
+  void display() {
+    print('ID: $id | Name: $name | Age: $age | GPA: $gpa');
+  }
+
+  // 👉 Chuyển object → JSON
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'age': age,
+      'gpa': gpa,
+    };
+  }
+
+  // 👉 JSON → object
+  factory Student.fromJson(Map<String, dynamic> json) {
+    return Student(
+      json['id'],
+      json['name'],
+      json['age'],
+      json['gpa'].toDouble(),
+    );
+  }
+}
+
+
+2  : lib/services/student_manager.dart
+import 'dart:convert';
+import 'dart:io';
+
+import '../models/student.dart';
+
+class StudentManager {
+  List<Student> students = [];
+
+  final String filePath = 'data/students.json';
+
+  // ================= CRUD =================
+
+  void addStudent(Student student) {
+    students.add(student);
+    print('✅ Thêm sinh viên thành công!');
+  }
+
+  void showAll() {
+    if (students.isEmpty) {
+      print('⚠️ Danh sách trống!');
+      return;
+    }
+    students.forEach((s) => s.display());
+  }
+
+  Student? findById(String id) {
+    try {
+      return students.firstWhere((s) => s.id == id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void updateGPA(String id, double newGpa) {
+    var student = findById(id);
+    if (student != null) {
+      student.gpa = newGpa;
+      print('✅ Cập nhật GPA thành công!');
+    } else {
+      print('❌ Không tìm thấy sinh viên!');
+    }
+  }
+
+  void removeStudent(String id) {
+    students.removeWhere((s) => s.id == id);
+    print('✅ Đã xóa sinh viên (nếu tồn tại)');
+  }
+
+  void sortByGpaDesc() {
+    students.sort((a, b) => b.gpa.compareTo(a.gpa));
+    print('📊 Đã sắp xếp theo GPA giảm dần');
+  }
+
+  // ================= JSON =================
+
+  Future<void> saveToFile() async {
+    final file = File(filePath);
+
+    final jsonData =
+        students.map((student) => student.toJson()).toList();
+
+    await file.writeAsString(
+      jsonEncode(jsonData),
+    );
+  }
+
+  Future<void> loadFromFile() async {
+    final file = File(filePath);
+
+    if (!file.existsSync()) return;
+
+    final content = await file.readAsString();
+    final List data = jsonDecode(content);
+
+    students = data.map((e) => Student.fromJson(e)).toList();
+  }
+}
+
+
+3  :bin/main.dart
+import 'dart:io';
+
+import '../lib/models/student.dart';
+import '../lib/services/student_manager.dart';
+
+Future<void> main() async {
+  final manager = StudentManager();
+
+  // 🔄 Load dữ liệu khi khởi động
+  await manager.loadFromFile();
+
+  while (true) {
+    print('\n===== MENU =====');
+    print('1. Thêm sinh viên');
+    print('2. Hiển thị danh sách');
+    print('3. Tìm sinh viên theo ID');
+    print('4. Cập nhật GPA');
+    print('5. Xóa sinh viên');
+    print('6. Sắp xếp theo GPA');
+    print('7. Lưu vào file');
+    print('0. Thoát');
+    stdout.write('Chọn: ');
+
+    int choice = int.parse(stdin.readLineSync()!);
+
+    switch (choice) {
+      case 1:
+        stdout.write('ID: ');
+        String id = stdin.readLineSync()!;
+        stdout.write('Tên: ');
+        String name = stdin.readLineSync()!;
+        stdout.write('Tuổi: ');
+        int age = int.parse(stdin.readLineSync()!);
+        stdout.write('GPA: ');
+        double gpa = double.parse(stdin.readLineSync()!);
+
+        manager.addStudent(Student(id, name, age, gpa));
+        break;
+
+      case 2:
+        manager.showAll();
+        break;
+
+      case 3:
+        stdout.write('Nhập ID: ');
+        String id = stdin.readLineSync()!;
+        var student = manager.findById(id);
+        student != null
+            ? student.display()
+            : print('❌ Không tìm thấy');
+        break;
+
+      case 4:
+        stdout.write('ID: ');
+        String id = stdin.readLineSync()!;
+        stdout.write('GPA mới: ');
+        double gpa = double.parse(stdin.readLineSync()!);
+        manager.updateGPA(id, gpa);
+        break;
+
+      case 5:
+        stdout.write('ID cần xóa: ');
+        String id = stdin.readLineSync()!;
+        manager.removeStudent(id);
+        break;
+
+      case 6:
+        manager.sortByGpaDesc();
+        break;
+
+      case 7:
+        await manager.saveToFile();
+        print('💾 Đã lưu vào file JSON');
+        break;
+
+      case 0:
+        await manager.saveToFile();
+        print('👋 Thoát chương trình');
+        return;
+
+      default:
+        print('⚠️ Lựa chọn không hợp lệ');
+    }
+  }
+}
